@@ -1,0 +1,131 @@
+name: Build wasm and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  wasm:
+    name: Build ${{ matrix.pkg }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pkg: xash3d-fwgs
+            image: xash3d-builder
+          - pkg: cs16-client
+            image: cs-builder
+          - pkg: hlsdk-portable
+            image: hlsdk-builder
+    steps:
+      - name: Check out the repo and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          docker image prune -af
+          df -h /
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Use the x86_64 Emscripten image
+        if: matrix.pkg == 'xash3d-fwgs'
+        run: sed -i 's#emscripten/emsdk:6.0.0-arm64#emscripten/emsdk:6.0.0-x64#' webxash3d-fwgs/packages/xash3d-fwgs/Dockerfile
+
+      - name: Build ${{ matrix.pkg }} with Emscripten in Docker
+        run: |
+          bun scripts/build-xash.ts --only ${{ matrix.pkg }}
+          docker rmi -f ${{ matrix.image }} || true
+
+      - name: Upload the wasm package
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.pkg }}
+          path: public/${{ matrix.pkg }}
+          if-no-files-found: error
+
+  site:
+    name: Build the site and deploy
+    needs: wasm
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Download the xash3d-fwgs package
+        uses: actions/download-artifact@v4
+        with:
+          name: pkg-xash3d-fwgs
+          path: public/xash3d-fwgs
+
+      - name: Download the cs16-client package
+        uses: actions/download-artifact@v4
+        with:
+          name: pkg-cs16-client
+          path: public/cs16-client
+
+      - name: Download the hlsdk-portable package
+        uses: actions/download-artifact@v4
+        with:
+          name: pkg-hlsdk-portable
+          path: public/hlsdk-portable
+
+      - name: Install site dependencies
+        run: bun install
+
+      - name: Build the site
+        run: bun run build
+
+      - name: Add .nojekyll
+        run: touch dist/.nojekyll
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

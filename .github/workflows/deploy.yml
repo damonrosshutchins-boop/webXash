@@ -53,9 +53,15 @@ jobs:
         with:
           node-version: 24
 
+      # The pinned xash3d-fwgs Dockerfile uses emscripten/emsdk:6.0.0-arm64 (for Apple Silicon).
+      # GitHub runners are x86_64, so switch to the x86_64 image. Fail if the line is gone.
       - name: Use the x86_64 Emscripten image
         if: matrix.pkg == 'xash3d-fwgs'
-        run: sed -i 's#emscripten/emsdk:6.0.0-arm64#emscripten/emsdk:6.0.0-x64#' webxash3d-fwgs/packages/xash3d-fwgs/Dockerfile
+        run: |
+          F=webxash3d-fwgs/packages/xash3d-fwgs/Dockerfile
+          grep -q 'emscripten/emsdk:6.0.0-arm64' "$F"
+          sed -i 's#emscripten/emsdk:6.0.0-arm64#emscripten/emsdk:6.0.0-x64#' "$F"
+          grep FROM "$F"
 
       - name: Build ${{ matrix.pkg }} with Emscripten in Docker
         run: |

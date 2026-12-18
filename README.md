@@ -1,6 +1,10 @@
 # WebXash
 
-https://x8bitrain.github.io/webXash/
+**Live site (this fork):** https://damonrosshutchins-boop.github.io/webXash/
+
+This fork compiles the engine and cs16-client to WebAssembly and deploys to GitHub Pages with `.github/workflows/deploy.yml` on every push to `main` (Emscripten builds in Docker, then the Vite site build). It hosts no game data: select **Counter-Strike**, then **Open game Folder** with your own Steam `cstrike` + `valve` folders, or **Open ZIP** with a zip of them. The web cs16-client is the Emscripten port branch (`em` of the x8BitRain/cs16-client mirror); upstream FWGS/cs16-client has no Emscripten build.
+
+Upstream demo: https://x8bitrain.github.io/webXash/
 
 Play Half-Life 1 and Counter-Strike 1.6 in your browser with [Xash3d-FWGS-webassembly](https://github.com/x8BitRain/webxash3d-fwgs)!
 
